@@ -225,7 +225,7 @@ export default function NavBar({ usuario, onLogout }) {
                       </div>
                     </div>
                     <div className="perfil-menu">
-                      <Link to={`/perfil/${usuario.id}`} className="perfil-menu-item" onClick={() => setShowPerfil(false)}>
+                      <Link to="/perfil" className="perfil-menu-item" onClick={() => setShowPerfil(false)}>
                         <IcoUser /> Mi perfil
                       </Link>
                       <Link to="/configuracion" className="perfil-menu-item" onClick={() => setShowPerfil(false)}>
