@@ -1,4 +1,4 @@
-const { Schema, model, Types } = require("mongoose");
+import { Schema, model, Types } from "mongoose";
 
 // ─────────────────────────────────────────────
 //  USERS  (estudiante | empresa | admin)
@@ -194,7 +194,7 @@ const Mensaje = model("Mensaje", mensajeSchema);
 // ─────────────────────────────────────────────
 //  EXPORTS
 // ─────────────────────────────────────────────
-module.exports = {
+export {
   User,
   PerfilEstudiante,
   PerfilEmpresa,

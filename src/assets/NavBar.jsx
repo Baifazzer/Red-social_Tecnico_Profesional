@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import './navbar.css';
 
 const MOCK_NOTIFS = [
@@ -37,7 +37,8 @@ function tipoNotifLabel(tipo) {
   return 'Nueva oferta';
 }
 
-export default function NavBar({ usuario }) {
+// 1. Añadimos onLogout a las props
+export default function NavBar({ usuario, onLogout }) {
   const [busqueda, setBusqueda] = useState('');
   const [showSearch, setShowSearch] = useState(false);
   const [showNotifs, setShowNotifs] = useState(false);
@@ -47,6 +48,7 @@ export default function NavBar({ usuario }) {
   const notifsRef = useRef(null);
   const perfilRef = useRef(null);
   const location = useLocation();
+  const navigate = useNavigate(); // Necesario para redirigir al salir
 
   const noLeidas = notifs.filter(n => !n.leida).length;
 
@@ -63,6 +65,13 @@ export default function NavBar({ usuario }) {
   function marcarTodasLeidas() {
     setNotifs(prev => prev.map(n => ({ ...n, leida: true })));
   }
+
+  // 2. Función para manejar el cierre de sesión
+  const handleLogoutAction = () => {
+    if (onLogout) onLogout();
+    setShowPerfil(false);
+    navigate('/login');
+  };
 
   const resultadosFiltrados = busqueda.length > 1 ? {
     empresas: MOCK_RESULTADOS.empresas.filter(e => e.nombre.toLowerCase().includes(busqueda.toLowerCase())),
@@ -82,149 +91,170 @@ export default function NavBar({ usuario }) {
               <path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
             </svg>
           </div>
-          <span className="logo-text">asd</span>
+          <span className="logo-text">Red TP</span>
         </Link>
 
-        <div className="navbar-search-wrap" ref={searchRef}>
-          <div className={`navbar-search ${showSearch ? 'focused' : ''}`}>
-            <IcoSearch />
-            <input
-              type="text"
-              placeholder="Buscar empresas o estudiantes..."
-              value={busqueda}
-              onChange={e => { setBusqueda(e.target.value); setShowSearch(true); }}
-              onFocus={() => setShowSearch(true)}
-            />
-            {busqueda && (
-              <button className="search-clear" onClick={() => { setBusqueda(''); setShowSearch(false); }}>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-              </button>
-            )}
-          </div>
-          {showSearch && busqueda.length > 1 && (
-            <div className="search-dropdown">
-              {!hayResultados && (
-                <p className="search-empty">Sin resultados para "{busqueda}"</p>
-              )}
-              {resultadosFiltrados?.empresas.length > 0 && (
-                <div className="search-section">
-                  <p className="search-section-label">Empresas</p>
-                  {resultadosFiltrados.empresas.map(e => (
-                    <Link key={e.id} to={`/empresa/${e.id}`} className="search-item" onClick={() => setShowSearch(false)}>
-                      <div className="search-item-avatar empresa">{e.nombre[0]}</div>
-                      <div>
-                        <p className="search-item-nombre">{e.nombre}</p>
-                        <p className="search-item-sub">{e.rubro}</p>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              )}
-              {resultadosFiltrados?.usuarios.length > 0 && (
-                <div className="search-section">
-                  <p className="search-section-label">Estudiantes</p>
-                  {resultadosFiltrados.usuarios.map(u => (
-                    <Link key={u.id} to={`/perfil/${u.id}`} className="search-item" onClick={() => setShowSearch(false)}>
-                      <div className="search-item-avatar estudiante">{u.nombre[0]}</div>
-                      <div>
-                        <p className="search-item-nombre">{u.nombre}</p>
-                        <p className="search-item-sub">{u.especialidad}</p>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
+        {/* Barra de Búsqueda (Solo visible si hay usuario) */}
+        {usuario && (
+          <div className="navbar-search-wrap" ref={searchRef}>
+            <div className={`navbar-search ${showSearch ? 'focused' : ''}`}>
+              <IcoSearch />
+              <input
+                type="text"
+                placeholder="Buscar empresas o estudiantes..."
+                value={busqueda}
+                onChange={e => { setBusqueda(e.target.value); setShowSearch(true); }}
+                onFocus={() => setShowSearch(true)}
+              />
+              {busqueda && (
+                <button className="search-clear" onClick={() => { setBusqueda(''); setShowSearch(false); }}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
               )}
             </div>
-          )}
-        </div>
+            {showSearch && busqueda.length > 1 && (
+              <div className="search-dropdown">
+                {!hayResultados && (
+                  <p className="search-empty">Sin resultados para "{busqueda}"</p>
+                )}
+                {resultadosFiltrados?.empresas.length > 0 && (
+                  <div className="search-section">
+                    <p className="search-section-label">Empresas</p>
+                    {resultadosFiltrados.empresas.map(e => (
+                      <Link key={e.id} to={`/empresa/${e.id}`} className="search-item" onClick={() => setShowSearch(false)}>
+                        <div className="search-item-avatar empresa">{e.nombre[0]}</div>
+                        <div>
+                          <p className="search-item-nombre">{e.nombre}</p>
+                          <p className="search-item-sub">{e.rubro}</p>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+                {resultadosFiltrados?.usuarios.length > 0 && (
+                  <div className="search-section">
+                    <p className="search-section-label">Estudiantes</p>
+                    {resultadosFiltrados.usuarios.map(u => (
+                      <Link key={u.id} to={`/perfil/${u.id}`} className="search-item" onClick={() => setShowSearch(false)}>
+                        <div className="search-item-avatar estudiante">{u.nombre[0]}</div>
+                        <div>
+                          <p className="search-item-nombre">{u.nombre}</p>
+                          <p className="search-item-sub">{u.especialidad}</p>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="navbar-actions">
           <Link to="/" className={`nav-icon-btn icon-only ${location.pathname === '/' ? 'active' : ''}`} title="Inicio">
             <IcoHome />
           </Link>
 
-          <div className="nav-icon-wrap" ref={notifsRef}>
-            <button
-              className={`nav-icon-btn ${showNotifs ? 'active' : ''}`}
-              onClick={() => { setShowNotifs(p => !p); setShowPerfil(false); }}
-              title="Notificaciones"
-            >
-              <IcoBell />
-              {noLeidas > 0 && <span className="notif-badge">{noLeidas}</span>}
-            </button>
-            {showNotifs && (
-              <div className="dropdown notifs-dropdown">
-                <div className="dropdown-header">
-                  <span>Notificaciones</span>
-                  {noLeidas > 0 && (
-                    <button className="mark-read-btn" onClick={marcarTodasLeidas}>Marcar como leídas</button>
-                  )}
-                </div>
-                <div className="notifs-list">
-                  {notifs.map(n => (
-                    <div key={n.id} className={`notif-item ${!n.leida ? 'no-leida' : ''}`}>
-                      {!n.leida && <div className="notif-dot" />}
-                      <div className="notif-content">
-                        <span className={`badge ${tipoNotifColor(n.tipo)}`}>{tipoNotifLabel(n.tipo)}</span>
-                        <p className="notif-texto">{n.texto}</p>
-                        <p className="notif-sub">{n.sub} · {n.tiempo}</p>
-                      </div>
+          {/* 3. Lógica condicional: Logueado vs Invitado */}
+          {usuario ? (
+            <>
+              {/* Notificaciones */}
+              <div className="nav-icon-wrap" ref={notifsRef}>
+                <button
+                  className={`nav-icon-btn ${showNotifs ? 'active' : ''}`}
+                  onClick={() => { setShowNotifs(p => !p); setShowPerfil(false); }}
+                  title="Notificaciones"
+                >
+                  <IcoBell />
+                  {noLeidas > 0 && <span className="notif-badge">{noLeidas}</span>}
+                </button>
+                {showNotifs && (
+                  <div className="dropdown notifs-dropdown">
+                    <div className="dropdown-header">
+                      <span>Notificaciones</span>
+                      {noLeidas > 0 && (
+                        <button className="mark-read-btn" onClick={marcarTodasLeidas}>Marcar como leídas</button>
+                      )}
                     </div>
-                  ))}
-                </div>
-                <Link to="/notificaciones" className="dropdown-footer" onClick={() => setShowNotifs(false)}>
-                  Ver todas las notificaciones
-                </Link>
-              </div>
-            )}
-          </div>
-
-          <div className="nav-icon-wrap" ref={perfilRef}>
-            <button
-              className={`nav-perfil-btn ${showPerfil ? 'active' : ''}`}
-              onClick={() => { setShowPerfil(p => !p); setShowNotifs(false); }}
-            >
-              <div className="avatar" style={{ width: 34, height: 34, fontSize: 14 }}>
-                {usuario?.foto ? (
-                  <img src={usuario.foto} alt="perfil" style={{ width: 34, height: 34, borderRadius: '50%', objectFit: 'cover' }} />
-                ) : (
-                  <span>{usuario?.nombre?.[0] ?? 'U'}</span>
+                    <div className="notifs-list">
+                      {notifs.map(n => (
+                        <div key={n.id} className={`notif-item ${!n.leida ? 'no-leida' : ''}`}>
+                          {!n.leida && <div className="notif-dot" />}
+                          <div className="notif-content">
+                            <span className={`badge ${tipoNotifColor(n.tipo)}`}>{tipoNotifLabel(n.tipo)}</span>
+                            <p className="notif-texto">{n.texto}</p>
+                            <p className="notif-sub">{n.sub} · {n.tiempo}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <Link to="/notificaciones" className="dropdown-footer" onClick={() => setShowNotifs(false)}>
+                      Ver todas las notificaciones
+                    </Link>
+                  </div>
                 )}
               </div>
-              <span className="perfil-nombre">{usuario?.nombre ?? 'Mi perfil'}</span>
-              <IcoChevron />
-            </button>
-            {showPerfil && (
-              <div className="dropdown perfil-dropdown">
-                <div className="dropdown-header">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <div className="avatar" style={{ width: 40, height: 40, fontSize: 16 }}>
-                      {usuario?.nombre?.[0] ?? 'U'}
+
+              {/* Perfil de Usuario */}
+              <div className="nav-icon-wrap" ref={perfilRef}>
+                <button
+                  className={`nav-perfil-btn ${showPerfil ? 'active' : ''}`}
+                  onClick={() => { setShowPerfil(p => !p); setShowNotifs(false); }}
+                >
+                  <div className="avatar" style={{ width: 34, height: 34, fontSize: 14 }}>
+                    {usuario?.foto ? (
+                      <img src={usuario.foto} alt="perfil" style={{ width: 34, height: 34, borderRadius: '50%', objectFit: 'cover' }} />
+                    ) : (
+                      <span>{usuario?.nombre?.[0] ?? 'U'}</span>
+                    )}
+                  </div>
+                  <span className="perfil-nombre">{usuario?.nombre ?? 'Mi perfil'}</span>
+                  <IcoChevron />
+                </button>
+                {showPerfil && (
+                  <div className="dropdown perfil-dropdown">
+                    <div className="dropdown-header">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <div className="avatar" style={{ width: 40, height: 40, fontSize: 16 }}>
+                          {usuario?.nombre?.[0] ?? 'U'}
+                        </div>
+                        <div>
+                          <p style={{ fontWeight: 500, fontSize: 14 }}>{usuario?.nombre ?? 'Usuario'}</p>
+                          <p style={{ fontSize: 12, color: 'var(--gris-2)', textTransform: 'capitalize' }}>{usuario?.rol ?? 'Estudiante'}</p>
+                        </div>
+                      </div>
                     </div>
-                    <div>
-                      <p style={{ fontWeight: 500, fontSize: 14 }}>{usuario?.nombre ?? 'Usuario'}</p>
-                      <p style={{ fontSize: 12, color: 'var(--gris-2)' }}>{usuario?.rol ?? 'Estudiante'}</p>
+                    <div className="perfil-menu">
+                      <Link to={`/perfil/${usuario.id}`} className="perfil-menu-item" onClick={() => setShowPerfil(false)}>
+                        <IcoUser /> Mi perfil
+                      </Link>
+                      <Link to="/configuracion" className="perfil-menu-item" onClick={() => setShowPerfil(false)}>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                        Configuración
+                      </Link>
+                    </div>
+                    <div className="perfil-menu-footer">
+                      {/* 4. Conectamos el botón de cerrar sesión a la función */}
+                      <button className="perfil-menu-item logout" onClick={handleLogoutAction} style={{ width: '100%', border: 'none', background: 'none', cursor: 'pointer' }}>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                        Cerrar sesión
+                      </button>
                     </div>
                   </div>
-                </div>
-                <div className="perfil-menu">
-                  <Link to="/perfil" className="perfil-menu-item" onClick={() => setShowPerfil(false)}>
-                    <IcoUser /> Mi perfil
-                  </Link>
-                  <Link to="/configuracion" className="perfil-menu-item" onClick={() => setShowPerfil(false)}>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                    Configuración
-                  </Link>
-                </div>
-                <div className="perfil-menu-footer">
-                  <button className="perfil-menu-item logout">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-                    Cerrar sesión
-                  </button>
-                </div>
+                )}
               </div>
-            )}
-          </div>
+            </>
+          ) : (
+            /* Vista para Invitados */
+            <div style={{ display: 'flex', gap: '12px', marginLeft: '12px' }}>
+              <Link to="/login" className="btn-secondary" style={{ color: 'white', borderColor: 'rgba(255,255,255,0.3)' }}>
+                Ingresar
+              </Link>
+              <Link to="/registro" className="btn-verde">
+                Registrarse
+              </Link>
+            </div>
+          )}
         </div>
       </div>
     </nav>
