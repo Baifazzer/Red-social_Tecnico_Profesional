@@ -1,6 +1,7 @@
+// ESTE ARCHVIO SE USARÁ PARA COMPROBAR SI LA PÁGINA FUNCIONAL ES COMO SE VE EL MOCKUP
 import { useState, useEffect } from 'react';
-import JobCard from '../components/JobCard';
-import ProfileSidebar from '../components/ProfileSidebar';
+import JobCard from './src/components/JobCard';
+import ProfileSidebar from './src/components/ProfileSidebar';
 import './HomePage.css';
 
 const MODALIDADES = ['todos', 'presencial', 'remoto', 'híbrido'];

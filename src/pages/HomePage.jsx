@@ -1,44 +1,56 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import ProfileSidebar from '../components/ProfileSidebar';
+import JobCard from '../components/JobCard';
+import './HomePage.css';
 
 export default function HomePage() {
   const [usuario, setUsuario] = useState(null);
+  const [ofertas, setOfertas] = useState([]);
 
-  // Leemos el usuario local para saber a quién saludar
   useEffect(() => {
+    // 1. Cargar usuario real de la sesión
     const storedUser = localStorage.getItem('usuario');
-    if (storedUser) {
-      setUsuario(JSON.parse(storedUser));
-    }
+    if (storedUser) setUsuario(JSON.parse(storedUser));
+
+    // 2. Cargar ofertas reales (cuando tengas la ruta en el backend)
+    const fetchOfertas = async () => {
+      try {
+        const res = await fetch('http://localhost:5000/api/ofertas');
+        const data = await res.json();
+        setOfertas(data);
+      } catch (err) {
+        console.log("Aún no hay conexión de ofertas, usando lista vacía");
+      }
+    };
+    fetchOfertas();
   }, []);
 
   return (
-    <div style={{ padding: '40px 24px', maxWidth: '800px', margin: '0 auto' }}>
-      
-      {/* Mensaje de Bienvenida */}
-      {usuario ? (
-        <div className="card" style={{ padding: '24px', textAlign: 'center', backgroundColor: 'var(--verde-light)' }}>
-          <h1 style={{ color: 'var(--verde)', marginBottom: '8px' }}>¡Bienvenido a la red, {usuario.nombre}!</h1>
-          <p style={{ color: 'var(--texto-2)' }}>
-            Has iniciado sesión exitosamente como <strong>{usuario.rol}</strong>.
-          </p>
-          <p style={{ marginTop: '16px', fontSize: '14px' }}>
-            <em>(En la Semana 3, aquí aparecerá el Muro con las ofertas de trabajo y noticias).</em>
-          </p>
-        </div>
-      ) : (
-        <div className="card" style={{ padding: '40px 24px', textAlign: 'center' }}>
-          <h1 style={{ color: 'var(--azul)', marginBottom: '16px' }}>Red Social Técnico-Profesional</h1>
-          <p style={{ color: 'var(--texto-2)', marginBottom: '24px' }}>
-            Conectando el talento del Centro Educacional Cardenal Caro con las mejores empresas.
-          </p>
-          <div style={{ display: 'flex', gap: '16px', justifyContent: 'center' }}>
-            <Link to="/registro" className="btn-primary">Crear mi Perfil</Link>
-            <Link to="/login" className="btn-secondary">Ya tengo cuenta</Link>
+    <div className="homepage-layout">
+      {/* LADO IZQUIERDO/CENTRO: EL MURO */}
+      <main className="feed-section">
+        {usuario && (
+          <div className="welcome-banner card">
+            <h1>¡Hola de nuevo, {usuario.nombre}!</h1>
+            <p>Mira lo que hay de nuevo para tu perfil de {usuario.rol}.</p>
           </div>
-        </div>
-      )}
+        )}
 
+        <div className="job-cards-container">
+          {ofertas.length > 0 ? (
+            ofertas.map(o => <JobCard key={o._id} oferta={o} />)
+          ) : (
+            <div className="card empty-feed">
+              <p>No hay ofertas nuevas hoy. ¡Vuelve más tarde!</p>
+            </div>
+          )}
+        </div>
+      </main>
+
+      {/* LADO DERECHO: SUGERENCIAS (Tu ProfileSidebar real) */}
+      <aside className="sidebar-section">
+        <ProfileSidebar />
+      </aside>
     </div>
   );
 }

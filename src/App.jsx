@@ -1,13 +1,27 @@
 import { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import NavBar from './assets/NavBar';
-import HomePage from './pages/HomePage';
-import LoginPage from './pages/LoginPage';
-import RegisterPage from './pages/RegisterPage';
+
+import NavBar         from './assets/NavBar';
+import HomePage       from './pages/HomePage';
+import AuthPage       from './pages/AuthPage';
+import MiPerfil       from './pages/MiPerfil';
+import Configuracion  from './pages/Configuracion';
+import VistaEmpresa   from './pages/VistaEmpresa';
+import DetalleOferta  from './pages/DetalleOferta';
+import Mensajes       from './pages/Mensajes';
+import PanelAdmin     from './pages/PanelAdmin';
+import './index.css';
+
+function RutaProtegida({ usuario, roles, children }) {
+  if (!usuario) return <Navigate to="/acceso" replace />;
+  if (roles && !roles.includes(usuario.rol)) return <Navigate to="/" replace />;
+  return children;
+}
 
 export default function App() {
   const [usuario, setUsuario] = useState(null);
 
+  // --- NUESTRO MOTOR DE SESIÓN ---
   useEffect(() => {
     const session = localStorage.getItem('usuario');
     if (session) setUsuario(JSON.parse(session));
@@ -16,7 +30,7 @@ export default function App() {
   const handleLogin = (userData, token) => {
     localStorage.setItem('token', token);
     localStorage.setItem('usuario', JSON.stringify(userData));
-    setUsuario(userData); // ESTO es lo que actualiza la NavBar automáticamente
+    setUsuario(userData); 
   };
 
   const handleLogout = () => {
@@ -24,15 +38,33 @@ export default function App() {
     setUsuario(null);
   };
 
+  function homeSegunRol() {
+    if (!usuario) return <Navigate to="/acceso" replace />;
+    if (usuario.rol === 'empresa') return <VistaEmpresa usuario={usuario} />;
+    if (usuario.rol === 'admin')   return <PanelAdmin   usuario={usuario} />;
+    return <HomePage />;
+  }
+
   return (
     <BrowserRouter>
-      <NavBar usuario={usuario} onLogout={handleLogout} />
-      
+      {usuario && <NavBar usuario={usuario} onLogout={handleLogout} />}
       <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/login" element={<LoginPage onLogin={handleLogin} />} />
-        <Route path="/registro" element={<RegisterPage onLogin={handleLogin} />} />
-        {/* ... resto de rutas ... */}
+        {/* Inyectamos nuestro handleLogin real aquí */}
+        <Route path="/acceso" element={usuario ? <Navigate to="/" replace /> : <AuthPage onLogin={handleLogin} />} />
+
+        <Route path="/"              element={homeSegunRol()} />
+        <Route path="/perfil"        element={<RutaProtegida usuario={usuario}><MiPerfil usuario={usuario} /></RutaProtegida>} />
+        <Route path="/configuracion" element={<RutaProtegida usuario={usuario}><Configuracion /></RutaProtegida>} />
+        <Route path="/mensajes"      element={<RutaProtegida usuario={usuario}><Mensajes usuario={usuario} /></RutaProtegida>} />
+        <Route path="/oferta/:id"    element={<RutaProtegida usuario={usuario}><DetalleOferta usuario={usuario} /></RutaProtegida>} />
+        <Route path="/admin"         element={<RutaProtegida usuario={usuario} roles={['admin']}><PanelAdmin usuario={usuario} /></RutaProtegida>} />
+        <Route path="/empresa"       element={<RutaProtegida usuario={usuario} roles={['empresa','admin']}><VistaEmpresa usuario={usuario} /></RutaProtegida>} />
+        
+        <Route path="/perfil/:id" element={<RutaProtegida usuario={usuario}><MiPerfil usuario={usuario} /></RutaProtegida>} />
+        <Route path="/empresa/:id"   element={<RutaProtegida usuario={usuario}><div style={{padding:'40px 24px'}}>Perfil empresa</div></RutaProtegida>} />
+        <Route path="/notificaciones"element={<RutaProtegida usuario={usuario}><div style={{padding:'40px 24px'}}>Notificaciones</div></RutaProtegida>} />
+        <Route path="/explorar"      element={<RutaProtegida usuario={usuario}><div style={{padding:'40px 24px'}}>Explorar</div></RutaProtegida>} />
+        <Route path="*"              element={<Navigate to={usuario ? '/' : '/acceso'} replace />} />
       </Routes>
     </BrowserRouter>
   );

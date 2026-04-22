@@ -1,4 +1,5 @@
 import { Schema, model, Types } from "mongoose";
+//import Postulacion from './Postulacion.js';
 
 // Estructura de datos para la base de datos pedidos a chatgpt
 
@@ -20,9 +21,8 @@ const userSchema = new Schema(
 
 const User = model("User", userSchema);
 
-// 
+
 //  PERFIL ESTUDIANTE
-// 
 const perfilEstudianteSchema = new Schema(
   {
     usuario_id: { type: Types.ObjectId, ref: "User", required: true, unique: true },
@@ -32,6 +32,13 @@ const perfilEstudianteSchema = new Schema(
     intereses: [{ type: String, trim: true }],           
     puntuacion_promedio: { type: Number, min: 1, max: 7, default: null },
     total_calificaciones: { type: Number, default: 0 },
+    
+    // --- ¡NUEVOS CAMPOS AÑADIDOS AQUÍ! ---
+    especialidad: { type: String, trim: true },
+    ciudad: { type: String, trim: true },
+    telefono: { type: String, trim: true },
+    linkedin: { type: String, trim: true },
+    destrezas: [{ type: String, trim: true }]
   },
   { timestamps: { createdAt: "creado_en", updatedAt: "actualizado_en" } }
 );
@@ -186,7 +193,7 @@ export {
   PerfilEstudiante,
   PerfilEmpresa,
   PublicacionEmpleo,
-  Postulacion,
+  //Postulacion,
   PreguntaEmpleo,
   CalificacionTrabajo,
   Conversacion,

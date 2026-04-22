@@ -38,27 +38,67 @@ export default function AuthPage({ onLogin }) {
     return Object.keys(e).length === 0;  
   }
 
-  function handleSubmitLogin(e) {
+async function handleSubmitLogin(e) {
     e.preventDefault();
     if (!validarPaso1()) return;
+    
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      onLogin({ nombre: 'Gino Monsálvez', rol: 'estudiante', email: form.email });
+    try {
+      const res = await fetch('http://localhost:5000/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: form.email, password: form.password })
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Credenciales inválidas');
+
+      // Aquí pasa los datos reales de tu base de datos al frontend
+      onLogin(data.user, data.token);
       navigate('/');
-    }, 900);
+    } catch (err) {
+      setErrors({ email: err.message });
+    } finally {
+      setLoading(false);
+    }
   }
 
-  function handleSiguiente(e) {
+async function handleSiguiente(e) {
     e.preventDefault();
-    if (paso === 1 && validarPaso1()) setPaso(2);
-    else if (paso === 2 && validarPaso2()) {
+    
+    if (paso === 1) {
+      if (validarPaso1()) setPaso(2);
+      return;
+    }
+
+    if (paso === 2) {
+      if (!validarPaso2()) return;
+
       setLoading(true);
-      setTimeout(() => {
-        setLoading(false);
-        onLogin({ nombre: form.nombre, rol, email: form.email });
+      try {
+        const res = await fetch('http://localhost:5000/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            nombre: form.nombre,
+            apellido: form.apellido,
+            email: form.email,
+            password: form.password,
+            rol: rol
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error al crear cuenta');
+
+        // Aquí pasa los datos reales del nuevo usuario
+        onLogin(data.user, data.token);
         navigate('/');
-      }, 900);
+      } catch (err) {
+        setErrors({ nombre: err.message });
+      } finally {
+        setLoading(false);
+      }
     }
   }
 

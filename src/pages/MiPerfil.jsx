@@ -1,16 +1,16 @@
-import { useState, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import './MiPerfil.css';
 
-// MockUp de Trabajos
-
-const MOCK_TRABAJOS = [
+// --- DATOS DE EJEMPLO (Se mantienen) ---
+const MOCK_TRABAJOS = [];
+/*const MOCK_TRABAJOS = [
   { id: 1, titulo: 'Técnico electricista', empresa: 'Industrias CMPC', fecha: 'Mar 2024 – Jun 2024', puntuacion: 6.5, comentario: 'Excelente trabajo, muy puntual y responsable. Se recomienda sin dudas.' },
   { id: 2, titulo: 'Soporte eléctrico', empresa: 'Constructora Sur', fecha: 'Ago 2023 – Oct 2023', puntuacion: 6.0, comentario: 'Buen desempeño, cumplió con todas las tareas asignadas en el tiempo esperado.' },
   { id: 3, titulo: 'Práctica profesional', empresa: 'TechChile S.A.',  fecha: 'Ene 2023 – Mar 2023', puntuacion: 7.0, comentario: 'Destacado. Superó las expectativas del equipo técnico. Se adaptó muy rápido.' },
 ];
-
-const DESTREZAS_SUGERIDAS = ['AutoCAD', 'Arduino', 'Python', 'Linux', 'Neumática', 'Hidráulica', 'Mantenimiento preventivo', 'Lectura de planos'];
+*/
+const DESTREZAS_SUGERIDAS = ['AutoCAD', 'SolidWorks', 'PLC Siemens', 'PLC Schneider', 'Arduino', 'Python', 'CCNA', 'Linux', 'Neumática', 'Hidráulica', 'Mantenimiento preventivo', 'Lectura de planos'];
 
 function EstrellaFill({ valor }) {
   const pct = ((valor / 7) * 100).toFixed(1);
@@ -23,48 +23,126 @@ function EstrellaFill({ valor }) {
   );
 }
 
-export default function MiPerfil() {
-  // espacio de perfil
+// --- COMPONENTE PRINCIPAL ---
+export default function MiPerfil({ usuario }) {
+  // 1. Estados de la Interfaz
   const [editando, setEditando] = useState(false);
-  const [foto, setFoto] = useState(null);
+  const [cargando, setCargando] = useState(true);
+  
+  // 2. Elementos visuales y de archivos
   const [fotoPreview, setFotoPreview] = useState(null);
+  const [curriculum, setCurriculum] = useState(null);
   const fileRef = useRef(null);
 
-  const [datos, setDatos] = useState({
-    nombre: 'Juan Manuel Gino',
-    apellido: 'Monsálvez',
-    especialidad: 'Electricidad industrial',
-    descripcion: 'Egresada del Instituto Técnico Bío-Bío, especialidad eléctrica. Busco mi primera experiencia laboral formal en el área industrial. Me apasiona la automatización y el mantenimiento preventivo.',
-    ciudad: 'Concepción',
-    telefono: '+56 9 8165 1087',
-    email: 'ginomonsalvez@gmail.com',
-    linkedin: 'linkedin.com/in/ginomonsalvez',
-  });
-  const [tmp, setTmp] = useState({ ...datos });
+  // 3. Estados de Datos (Datos Reales vs Temporales para editar)
+  const estadoInicial = {
+    nombre: usuario?.nombre || '',
+    apellido: usuario?.apellido || '',
+    especialidad: '',
+    descripcion: '',
+    ciudad: '',
+    telefono: '',
+    linkedin: '',
+    email: usuario?.email || '',
+  };
+  const [datos, setDatos] = useState(estadoInicial);
+  const [tmp, setTmp] = useState(estadoInicial); // "tmp" es lo que el usuario modifica en el formulario
 
-  const [destrezas, setDestrezas] = useState(['Electricidad', 'PLC Siemens', 'AutoCAD', 'Mantenimiento preventivo']);
-  const [intereses, setIntereses] = useState(['Automatización', 'Industria minera', 'Energía renovable']);
+  // 4. Arreglos para Destrezas e Intereses
+  const [destrezas, setDestrezas] = useState([]);
+  const [intereses, setIntereses] = useState([]);
   const [nuevaDestreza, setNuevaDestreza] = useState('');
   const [nuevoInteres, setNuevoInteres] = useState('');
-  const [curriculum, setCurriculum] = useState(null);
 
-  const promedioCalif = MOCK_TRABAJOS.reduce((s, t) => s + t.puntuacion, 0) / MOCK_TRABAJOS.length;
+  const promedioCalif = MOCK_TRABAJOS.length > 0 
+  ? MOCK_TRABAJOS.reduce((s, t) => s + t.puntuacion, 0) / MOCK_TRABAJOS.length 
+  : 0;
 
+// --- OBTENER DATOS DE MONGODB AL CARGAR LA PÁGINA ---
+  useEffect(() => {
+    const fetchPerfil = async () => {
+      try {
+        const token = localStorage.getItem('token');
+        if (!token) return;
+
+        const res = await fetch('http://localhost:5000/api/auth/perfil', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        
+        const data = await res.json();
+        
+        // Quitamos la exigencia de "data.perfil" porque ahora todo viene directo en "data"
+        if (res.ok) {
+          const perfilDB = {
+            nombre: data.nombre || '',
+            apellido: data.apellido || '',
+            email: data.email || '',
+            especialidad: data.especialidad || '',
+            descripcion: data.descripcion || '',
+            ciudad: data.ciudad || '',
+            telefono: data.telefono || '',
+            linkedin: data.linkedin || '',
+          };
+          
+          setDatos(perfilDB);
+          setTmp(perfilDB); // Llenamos los inputs temporales
+          setDestrezas(data.destrezas || []);
+          setIntereses(data.intereses || []);
+        }
+      } catch (error) {
+        console.error("Error al cargar el perfil:", error);
+      } finally {
+        setCargando(false);
+      }
+    };
+
+    fetchPerfil();
+  }, []); // <-- OJO: Quité [usuario] de aquí y lo dejé en [] para que no se cicle.
+
+  // --- GUARDAR CAMBIOS EN MONGODB ---
+  const guardar = async () => {
+    setCargando(true);
+    try {
+      const token = localStorage.getItem('token');
+      
+      // Armamos el paquete con la info del formulario (tmp) + las listas de etiquetas
+      const paqueteDatos = {
+        ...tmp,
+        destrezas,
+        intereses
+      };
+
+      const res = await fetch('http://localhost:5000/api/auth/perfiles/editar', {
+        method: 'PUT',
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}` 
+        },
+        body: JSON.stringify(paqueteDatos)
+      });
+
+      if (!res.ok) throw new Error('Error al guardar en la base de datos');
+
+      // Si todo sale bien, convertimos los datos temporales en los definitivos
+      setDatos(paqueteDatos);
+      setEditando(false);
+    } catch (error) {
+      alert("Error: " + error.message);
+    } finally {
+      setCargando(false);
+    }
+  };
+
+  // --- FUNCIONES AUXILIARES DE LA INTERFAZ ---
   function handleFoto(e) {
     const file = e.target.files[0];
     if (!file) return;
-    setFoto(file);
     setFotoPreview(URL.createObjectURL(file));
   }
 
   function handleCurriculum(e) {
     const file = e.target.files[0];
     if (file) setCurriculum(file.name);
-  }
-
-  function guardar() {
-    setDatos({ ...tmp });
-    setEditando(false);
   }
 
   function addDestreza(val) {
@@ -79,14 +157,18 @@ export default function MiPerfil() {
     setNuevoInteres('');
   }
 
-  // Preset o Premade 
+  // --- PANTALLA DE CARGA ---
+  if (cargando && !datos.nombre) {
+    return <div style={{ padding: '60px', textAlign: 'center', fontSize: '18px' }}>Cargando tu perfil desde la base de datos...</div>;
+  }
 
+  // --- RENDERIZADO VISUAL ---
   return (
     <div className="miperfil-page">
       <div className="miperfil-inner">
 
         <div className="miperfil-main">
-
+          {/* CABECERA DEL PERFIL */}
           <div className="card miperfil-header-card">
             <div className="miperfil-cover" />
             <div className="miperfil-header-body">
@@ -111,16 +193,18 @@ export default function MiPerfil() {
                   <h1 className="miperfil-nombre">{datos.nombre} {datos.apellido}</h1>
                   <span className="badge badge-verde">Estudiante</span>
                 </div>
-                <p className="miperfil-especialidad">{datos.especialidad}</p>
+                <p className="miperfil-especialidad">{datos.especialidad || 'Especialidad no definida'}</p>
                 <div className="miperfil-meta">
-                  <span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>{datos.ciudad}</span>
+                  <span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>{datos.ciudad || 'Ciudad no definida'}</span>
                   <span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>{datos.email}</span>
                 </div>
               </div>
               <div className="miperfil-header-actions">
                 {editando ? (
                   <>
-                    <button className="btn-primary" onClick={guardar}>Guardar cambios</button>
+                    <button className="btn-primary" onClick={guardar}>
+                      {cargando ? 'Guardando...' : 'Guardar cambios'}
+                    </button>
                     <button className="btn-secondary" onClick={() => { setEditando(false); setTmp({ ...datos }); }}>Cancelar</button>
                   </>
                 ) : (
@@ -133,43 +217,45 @@ export default function MiPerfil() {
             </div>
           </div>
 
+          {/* SECCIÓN SOBRE MÍ / FORMULARIO EDICIÓN */}
           {editando ? (
             <div className="card edit-card">
               <h2 className="section-title">Información personal</h2>
               <div className="edit-grid">
                 <div className="form-group">
                   <label>Nombre</label>
-                  <input value={tmp.nombre} onChange={e => setTmp(p => ({ ...p, nombre: e.target.value }))} />
+                  <input value={tmp.nombre || ''} onChange={e => setTmp(p => ({ ...p, nombre: e.target.value }))} />
                 </div>
                 <div className="form-group">
                   <label>Apellido</label>
-                  <input value={tmp.apellido} onChange={e => setTmp(p => ({ ...p, apellido: e.target.value }))} />
+                  <input value={tmp.apellido || ''} onChange={e => setTmp(p => ({ ...p, apellido: e.target.value }))} />
                 </div>
                 <div className="form-group">
                   <label>Especialidad</label>
-                  <select value={tmp.especialidad} onChange={e => setTmp(p => ({ ...p, especialidad: e.target.value }))}>
-                    <option>Electricidad industrial</option>
-                    <option>Mecatrónica</option>
-                    <option>Redes y comunicaciones</option>
-                    <option>Automatización y PLC</option>
-                    <option>Construcción</option>
+                  <select value={tmp.especialidad || ''} onChange={e => setTmp(p => ({ ...p, especialidad: e.target.value }))}>
+                    <option value="">Selecciona una opción</option>
+                    <option value="Electricidad industrial">Electricidad industrial</option>
+                    <option value="Mecatrónica">Mecatrónica</option>
+                    <option value="Redes y comunicaciones">Redes y comunicaciones</option>
+                    <option value="Automatización y PLC">Automatización y PLC</option>
+                    <option value="Construcción">Construcción</option>
                   </select>
                 </div>
                 <div className="form-group">
                   <label>Ciudad</label>
-                  <input value={tmp.ciudad} onChange={e => setTmp(p => ({ ...p, ciudad: e.target.value }))} />
+                  <input value={tmp.ciudad || ''} onChange={e => setTmp(p => ({ ...p, ciudad: e.target.value }))} />
                 </div>
                 <div className="form-group">
                   <label>Teléfono</label>
-                  <input value={tmp.telefono} onChange={e => setTmp(p => ({ ...p, telefono: e.target.value }))} />
+                  <input value={tmp.telefono || ''} onChange={e => setTmp(p => ({ ...p, telefono: e.target.value }))} />
                 </div>
                 <div className="form-group">
                   <label>LinkedIn</label>
-                  <input value={tmp.linkedin} onChange={e => setTmp(p => ({ ...p, linkedin: e.target.value }))} />
+                  <input value={tmp.linkedin || ''} onChange={e => setTmp(p => ({ ...p, linkedin: e.target.value }))} />
                 </div>
                 <div className="form-group full">
                   <label>Descripción / sobre mí</label>
-                  <textarea rows={4} value={tmp.descripcion} onChange={e => setTmp(p => ({ ...p, descripcion: e.target.value }))} />
+                  <textarea rows={4} value={tmp.descripcion || ''} onChange={e => setTmp(p => ({ ...p, descripcion: e.target.value }))} />
                 </div>
               </div>
               <div className="curriculum-upload">
@@ -187,9 +273,9 @@ export default function MiPerfil() {
               <h2 className="section-title">Sobre mí</h2>
               <p className="sobre-mi-txt">{datos.descripcion}</p>
               <div className="contacto-grid">
-                <div className="contacto-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--gris-2)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.56 1h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 8.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span>{datos.telefono}</span></div>
+                <div className="contacto-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--gris-2)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.56 1h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 8.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span>{datos.telefono || 'No especificado'}</span></div>
                 <div className="contacto-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--gris-2)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg><span>{datos.email}</span></div>
-                <div className="contacto-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--gris-2)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/></svg><span>{datos.linkedin}</span></div>
+                <div className="contacto-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--gris-2)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/></svg><span>{datos.linkedin || 'No especificado'}</span></div>
               </div>
               {curriculum && (
                 <div className="cv-chip">
@@ -200,6 +286,7 @@ export default function MiPerfil() {
             </div>
           )}
 
+          {/* SECCIÓN DESTREZAS E INTERESES */}
           <div className="card edit-card">
             <h2 className="section-title">Destrezas técnicas</h2>
             <div className="tags-wrap">
@@ -209,6 +296,7 @@ export default function MiPerfil() {
                   {editando && <button onClick={() => setDestrezas(p => p.filter(x => x !== d))}>×</button>}
                 </span>
               ))}
+              {destrezas.length === 0 && !editando && <span style={{fontSize: 13, color: 'var(--gris-2)'}}>No se han agregado destrezas.</span>}
             </div>
             {editando && (
               <>
@@ -235,6 +323,7 @@ export default function MiPerfil() {
                   {editando && <button onClick={() => setIntereses(p => p.filter(x => x !== i))}>×</button>}
                 </span>
               ))}
+              {intereses.length === 0 && !editando && <span style={{fontSize: 13, color: 'var(--gris-2)'}}>No se han agregado intereses.</span>}
             </div>
             {editando && (
               <div className="tag-input-row">
@@ -244,32 +333,51 @@ export default function MiPerfil() {
             )}
           </div>
 
-          <div className="card edit-card">
-            <div className="historial-header">
-              <h2 className="section-title">Historial de trabajos</h2>
-              <div className="promedio-chip">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--verde)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-                Promedio {promedioCalif.toFixed(1)}/7
-              </div>
-            </div>
-            <div className="historial-lista">
-              {MOCK_TRABAJOS.map(t => (
+{/* HISTORIAL DE TRABAJOS (Estado realista para la demo) */}
+<div className="card edit-card">
+  <div className="historial-header">
+    <h2 className="section-title">Historial de trabajos</h2>
+    <div className="promedio-chip">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--verde)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+      </svg>
+      {/* Si es 0, mostramos "-", si tiene nota, mostramos el número */}
+      Promedio {promedioCalif > 0 ? promedioCalif.toFixed(1) : "0.0"}/7
+    </div>
+  </div>
+
+        <div className="historial-lista">
+            {MOCK_TRABAJOS.length > 0 ? (
+            MOCK_TRABAJOS.map(t => (
                 <div key={t.id} className="historial-item">
-                  <div className="historial-item-top">
+                <div className="historial-item-top">
                     <div>
-                      <p className="historial-titulo">{t.titulo}</p>
-                      <p className="historial-empresa">{t.empresa} · {t.fecha}</p>
+                    <p className="historial-titulo">{t.titulo}</p>
+                    <p className="historial-empresa">{t.empresa} · {t.fecha}</p>
                     </div>
                     <EstrellaFill valor={t.puntuacion} />
-                  </div>
-                  <p className="historial-comentario">"{t.comentario}"</p>
                 </div>
-              ))}
+                <p className="historial-comentario">"{t.comentario}"</p>
+                </div>
+            ))
+            ) : (
+            /* Este es el mensaje que verá el cliente mañana al crear un usuario nuevo */
+            <div style={{ padding: '40px 20px', textAlign: 'center' }}>
+                <div style={{ fontSize: '32px', marginBottom: '10px' }}>📁</div>
+                <p style={{ color: 'var(--gris-2)', fontSize: '14px', margin: 0 }}>
+                Aún no tienes trabajos finalizados o calificaciones en la red.
+                </p>
+                <span style={{ fontSize: '12px', color: 'var(--azul)', opacity: 0.7 }}>
+                Tus futuras validaciones aparecerán aquí.
+                </span>
             </div>
-          </div>
+            )}
+        </div>
+</div>
 
         </div>
 
+        {/* BARRA LATERAL (Resumen) */}
         <aside className="miperfil-aside">
           <div className="card aside-card">
             <h3 className="aside-title">Resumen</h3>
@@ -292,14 +400,17 @@ export default function MiPerfil() {
             <h3 className="aside-title">Completitud del perfil</h3>
             <div className="completitud-wrap">
               <div className="completitud-bar-bg">
-                <div className="completitud-bar-fill" style={{ width: '78%' }} />
+                {/* Se calcula un % básico basado en si hay descripcion, destrezas, etc. */}
+                <div className="completitud-bar-fill" style={{ width: `${(datos.descripcion !== 'Aún no has agregado una descripción.' ? 40 : 0) + (destrezas.length > 0 ? 30 : 0) + 30}%` }} />
               </div>
-              <span className="completitud-pct">78%</span>
+              <span className="completitud-pct">
+                {(datos.descripcion !== 'Aún no has agregado una descripción.' ? 40 : 0) + (destrezas.length > 0 ? 30 : 0) + 30}%
+              </span>
             </div>
             <ul className="completitud-items">
               {[
                 { label: 'Foto de perfil', done: !!fotoPreview },
-                { label: 'Descripción', done: !!datos.descripcion },
+                { label: 'Descripción', done: datos.descripcion && datos.descripcion !== 'Aún no has agregado una descripción.' },
                 { label: 'Currículum subido', done: !!curriculum },
                 { label: 'Al menos 3 destrezas', done: destrezas.length >= 3 },
                 { label: 'Intereses laborales', done: intereses.length > 0 },

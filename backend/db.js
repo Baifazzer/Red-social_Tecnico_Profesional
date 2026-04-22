@@ -1,4 +1,4 @@
-/*import mongoose from 'mongoose';
+import mongoose from 'mongoose';
 
 export const connectDB = async () => {
     try {
@@ -9,10 +9,10 @@ export const connectDB = async () => {
     }
 }
 
-*/
 
 
 
+/* CONEXION NUBE ATLASDB
 
 const { MongoClient, ServerApiVersion } = require('mongodb');
 const uri = "mongodb+srv://ginol:<db_password>@cluster0.ay7wrmi.mongodb.net/?appName=Cluster0";
@@ -39,3 +39,4 @@ async function run() {
   }
 }
 run().catch(console.dir);
+*/
